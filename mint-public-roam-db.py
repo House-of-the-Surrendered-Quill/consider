@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""Mint a PUBLIC org-roam.db from org files in this directory only.
+"""Mint PUBLIC org-roam.db by baking from /srv/org.
 
-Emacs does not visit this tree. org-roam-ui's GitHub Action consumes the db;
-it does not build one. Run this script after adding/changing public org files,
-then commit org-roam.db.
+Does not copy House org into this directory.
+Does not read /srv/org/roam.db.
 
-Does not read /srv/org/roam.db. Private operating copies stay in-house.
+Ingest: any /srv/org/**/*_reciprocity*.org
+Legacy: *.org already sitting in this directory (old send copies).
+
+Emacs does not visit this tree. After mint, commit org-roam.db.
+ikoamu/publish-org-roam-ui consumes the db; GitHub Pages still cannot
+see /srv/org — House must mint. Pages only renders files that already
+live in this repo until a House runner exists.
 """
 from __future__ import annotations
 
 import hashlib
 import re
 import sqlite3
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+ORG_ROOT = Path("/srv/org")
 DB = ROOT / "org-roam.db"
 ID_RE = re.compile(r":ID:\s*(\S+)", re.I)
 TITLE_RE = re.compile(r"^#\+TITLE:\s*(.+)$", re.I | re.M)
@@ -23,7 +28,6 @@ LINK_RE = re.compile(r"\[\[id:([^]]+)\]\[")
 
 
 def emacs_time(ts: float) -> str:
-    # org-roam stores Emacs high-precision time lists
     t = int(ts)
     high, low = divmod(t, 65536)
     return f"({high} {low} 0 0)"
@@ -37,7 +41,7 @@ def parse_org(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     mid = ID_RE.search(text)
     if not mid:
-        raise SystemExit(f"no :ID: in {path.name}")
+        raise SystemExit(f"no :ID: in {path}")
     title_m = TITLE_RE.search(text)
     title = title_m.group(1).strip() if title_m else path.stem
     dests = LINK_RE.findall(text)
@@ -51,14 +55,24 @@ def parse_org(path: Path) -> dict:
         "atime": emacs_time(st.st_atime),
         "mtime": emacs_time(st.st_mtime),
         "links": dests,
-        "text": text,
     }
 
 
+def discover() -> list[Path]:
+    found: dict[str, Path] = {}
+    if ORG_ROOT.is_dir():
+        for p in ORG_ROOT.rglob("*_reciprocity*.org"):
+            if p.is_file():
+                found[str(p.resolve())] = p.resolve()
+    for p in sorted(ROOT.glob("*.org")):
+        found[str(p.resolve())] = p.resolve()
+    return sorted(found.values(), key=lambda x: str(x))
+
+
 def main() -> None:
-    files = sorted(ROOT.glob("*.org"))
+    files = discover()
     if not files:
-        raise SystemExit("no public .org files")
+        raise SystemExit("no *_reciprocity*.org under /srv/org and no legacy *.org here")
     parsed = [parse_org(p) for p in files]
     if DB.exists():
         DB.unlink()
@@ -121,7 +135,9 @@ def main() -> None:
             pos += 1
     conn.commit()
     conn.close()
-    print(f"minted {DB} from {len(parsed)} public org files")
+    print(f"minted {DB} from {len(parsed)} files:")
+    for p in parsed:
+        print(f"  {p['id']}  {p['file']}")
 
 
 if __name__ == "__main__":
