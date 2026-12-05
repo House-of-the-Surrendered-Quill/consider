@@ -1,32 +1,32 @@
-# askquill.to/roam
+# askquill.to/consider
 
-Public garden. Pointer: https://askquill.to/roam
+ask quill to consider.
 
-This directory is its own mill. `org-roam.db` here is **separate** from `/srv/org`.
-GitHub Pages mints from **this folder**. It does not see the House.
+Public garden. This mill is **this directory**, not `/srv/org`.
+
+Tweet:
+
+https://askquill.to/consider/affective-dent
 
 ## Publish
 
-Put the `.org` in this directory. Header required:
+Header on the `.org`:
 
 ```
 #+PUBLIC: t
+#+SLUG: affective-dent
 ```
 
-Then:
+(`#+ATOM:` is the fallback slug.)
 
 ```bash
-python3 mint-public-roam-db.py
+python3 bake-consider.py   # local look at ./site
 git add -A && git commit && git push
 ```
 
-Without `#+PUBLIC: t` the file can sit in git and still render nothing.
+GitHub Action bakes `site/<slug>/index.html` and deploys Pages.
 
-House stem `_reciprocity` is a different flag (Pontypool / lattice). Pages does not read it.
-
-## IDs
-
-UUIDs from `org-id-get-create`. Never stamp `:ID:` by hand.
+`#+PUBLIC: t` is the render gate. House `_reciprocity` is a different flag.
 
 ## See
 
