@@ -4,6 +4,7 @@
 #+TITLE: ATOM · dent in “models don’t have affective structure”
 #+ATOM: affective-dent
 #+DATE: [2026-12-05 土 00:00]
+#+PUBLIC: t
 #+FILETAGS: :atom:gait:install:intern:reciprocity:
 #+identifier: 20261205T000000
 #+CITE: arXiv:2509.24298

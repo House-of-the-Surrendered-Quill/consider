@@ -1,28 +1,24 @@
 #!/usr/bin/env python3
-"""Mint PUBLIC org-roam.db by baking from /srv/org.
+"""Mint PUBLIC org-roam.db from org files in THIS directory.
 
-House org stays the source. This directory is the send mill.
+Does not read /srv/org. Does not copy House files.
+Gate: #+PUBLIC: t  (required to render)
 
-Ingest: any /srv/org/**/*_reciprocity*.org
-Stage: copy those files here (basename) so GitHub Pages can see them.
-Legacy: other *.org already sitting in this directory.
-
-Does not read /srv/org/roam.db.
-Does not copy passports, the minute, or untagged Pontypool.
+Emacs does not visit this tree. org-roam-ui's GitHub Action consumes the db.
+Run after adding/changing public org files, then commit org-roam.db.
 """
 from __future__ import annotations
 
 import hashlib
 import re
-import shutil
 import sqlite3
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-ORG_ROOT = Path("/srv/org")
 DB = ROOT / "org-roam.db"
 ID_RE = re.compile(r":ID:\s*(\S+)", re.I)
 TITLE_RE = re.compile(r"^#\+TITLE:\s*(.+)$", re.I | re.M)
+PUBLIC_RE = re.compile(r"^#\+PUBLIC:\s*t\s*$", re.I | re.M)
 LINK_RE = re.compile(r"\[\[id:([^]]+)\]\[")
 
 
@@ -36,11 +32,14 @@ def quoted(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def parse_org(path: Path) -> dict:
+def parse_org(path: Path) -> dict | None:
     text = path.read_text(encoding="utf-8")
+    if not PUBLIC_RE.search(text):
+        print(f"skip (no #+PUBLIC: t) {path.name}")
+        return None
     mid = ID_RE.search(text)
     if not mid:
-        raise SystemExit(f"no :ID: in {path}")
+        raise SystemExit(f"no :ID: in {path.name}")
     title_m = TITLE_RE.search(text)
     title = title_m.group(1).strip() if title_m else path.stem
     dests = LINK_RE.findall(text)
@@ -57,35 +56,13 @@ def parse_org(path: Path) -> dict:
     }
 
 
-def stage_reciprocity() -> list[Path]:
-    staged: list[Path] = []
-    if not ORG_ROOT.is_dir():
-        return staged
-    for src in sorted(ORG_ROOT.rglob("*_reciprocity*.org")):
-        if not src.is_file():
-            continue
-        dest = ROOT / src.name
-        if dest.resolve() != src.resolve():
-            shutil.copy2(src, dest)
-            print(f"staged {src} -> {dest.name}")
-        staged.append(dest.resolve())
-    return staged
-
-
-def discover() -> list[Path]:
-    found: dict[str, Path] = {}
-    for p in stage_reciprocity():
-        found[str(p)] = p
-    for p in sorted(ROOT.glob("*.org")):
-        found[str(p.resolve())] = p.resolve()
-    return sorted(found.values(), key=lambda x: str(x))
-
-
 def main() -> None:
-    files = discover()
+    files = sorted(ROOT.glob("*.org"))
     if not files:
-        raise SystemExit("no *_reciprocity*.org under /srv/org and no legacy *.org here")
-    parsed = [parse_org(p) for p in files]
+        raise SystemExit("no public .org files")
+    parsed = [p for p in (parse_org(f) for f in files) if p]
+    if not parsed:
+        raise SystemExit("no files with #+PUBLIC: t")
     if DB.exists():
         DB.unlink()
     conn = sqlite3.connect(DB)
@@ -147,9 +124,7 @@ def main() -> None:
             pos += 1
     conn.commit()
     conn.close()
-    print(f"minted {DB} from {len(parsed)} files:")
-    for p in parsed:
-        print(f"  {p['id']}  {p['file']}")
+    print(f"minted {DB} from {len(parsed)} public org files")
 
 
 if __name__ == "__main__":
