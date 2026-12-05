@@ -17,16 +17,87 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout baker
+        uses: actions/checkout@v4
+        with:
+          repository: ikoamu/publish-org-roam-ui
+          path: action
+      - name: Checkout consider
+        uses: actions/checkout@v4
+        with:
+          path: orgs
+      - name: Checkout org-roam-ui
+        uses: actions/checkout@v4
+        with:
+          repository: ikoamu/org-roam-ui
+          ref: publish-org-roam-ui
+          path: ui
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Bake consider pages
-        run: python3 bake-consider.py
-      - name: Upload
+
+      - name: Install graphdata generator dependencies
+        working-directory: action
+        run: npm install
+      - name: Generate graphdata.json
+        working-directory: action
+        run: npm run generate:graphdata --script_params='../orgs/org-roam.db'
+      - name: Create Notes
+        working-directory: action
+        run: ./create_notes.sh ../orgs
+      - name: Create Search data
+        working-directory: action
+        run: npm run generate:search
+      - name: Copy searchdata.json
+        working-directory: action
+        run: cp --force searchdata.json ../ui/components/Search/
+      - name: Create Search index
+        working-directory: action
+        run: node build-index.js
+      - name: Copy fuse-index.json
+        working-directory: action
+        run: cp --force fuse-index.json ../ui/components/Search/
+      - name: Copy org/img to ui/public/
+        working-directory: action
+        run: |
+          if [ -d "../orgs/img" ]; then
+            cp -r ../orgs/img ../ui/public
+          fi
+
+      - name: Install org-roam-ui dependencies
+        working-directory: ui
+        run: yarn install
+      - name: Set NEXT_PUBLIC_TITLE
+        working-directory: ui
+        run: |
+          echo "NEXT_PUBLIC_TITLE=askquill.to/consider" > .env
+          echo "NEXT_PUBLIC_DEFAULT_SECTION_OPEN=true" >> .env
+      - name: Build org-roam-ui
+        working-directory: ui/standalone
+        run: ./build-standalone-server.sh ../../action/
+
+      - name: Slug doors into the graph (do not replace index)
+        run: |
+          python3 orgs/bake-consider.py
+          mkdir -p ui/standalone/out
+          for d in orgs/site/*/; do
+            b=$(basename "$d")
+            [ -z "$b" ] && continue
+            rm -rf "ui/standalone/out/$b"
+            cp -a "$d" "ui/standalone/out/$b"
+          done
+
+      - name: Add nojekyll
+        run: touch ui/standalone/out/.nojekyll
+
+      - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: "./ui/standalone/out"
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

@@ -2,32 +2,29 @@
 
 ask quill to consider.
 
-Public garden. This mill is **this directory**, not `/srv/org`.
-
-Tweet:
+`/consider/` is **org-roam-ui**. The graph.
+`/consider/<slug>/` is the tweet door.
 
 https://askquill.to/consider/affective-dent
 
-## Publish
+This mill is **this directory**. Pages does not see `/srv/org`.
 
-Header on the `.org`:
+## Publish
 
 ```
 #+PUBLIC: t
 #+SLUG: affective-dent
 ```
 
-(`#+ATOM:` is the fallback slug.)
+Then:
 
 ```bash
-python3 bake-consider.py   # local look at ./site
+python3 mint-public-roam-db.py
 git add -A && git commit && git push
 ```
 
-GitHub Action bakes `site/<slug>/index.html` and deploys Pages.
+Action builds org-roam-ui, then copies `site/<slug>/` *into* that outbox.
+It does not replace the graph’s `index.html`.
 
-`#+PUBLIC: t` is the render gate. House `_reciprocity` is a different flag.
-
-## See
-
-- Engine 9E Pontypool: `/srv/org/9--knowledge-wisdom__epistemics/9E--pontypool__epistemic_reciprocity/README.org`
+`#+PUBLIC: t` is the roam render gate. `#+SLUG:` is the sentence.
+House `_reciprocity` is a different flag.
