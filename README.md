@@ -2,26 +2,23 @@
 
 Public garden. Pointer: https://askquill.to/roam
 
-This directory is the **baker**, not the store. Do not copy House org here.
+This directory is the **send mill**, not the store. House org stays in `/srv/org`.
 
 ## Bake
-
-Source of truth: `/srv/org`
-
-Ingest any `.org` whose **filename** contains `_reciprocity`.
-Pontypool (Engine 9E) is the pool those atoms live in.
 
 ```bash
 python3 mint-public-roam-db.py
 ```
 
-Walks `/srv/org/**/*_reciprocity*.org`, plus any legacy `*.org` already
-in this folder (old send copies). Mints `org-roam.db`. Does **not**
-read `/srv/org/roam.db`. Does **not** copy files into this tree.
+1. Walk `/srv/org/**/*_reciprocity*.org`
+2. **Stage** those files here (basename) so GitHub Pages can see them
+3. Mint `org-roam.db` from this directory
+4. Commit the staged atom + db + push — ikoamu publishes
 
-`ikoamu/publish-org-roam-ui` consumes the db. GitHub Pages cannot see
-`/srv/org`. Until a House runner exists, Pages only renders files that
-already live in this repo. Mint on the House.
+Staging a `_reciprocity` file is the send. It is not xeroxing the lattice.
+Passports, the minute, untagged Pontypool do not leave.
+
+No House runner. Ubuntu still cannot see `/srv/org`. That’s why we stage.
 
 ## Filenames
 
@@ -31,8 +28,6 @@ Denote stems carry the flags:
 - `external` / `internal`
 - `reciprocity` — **required** to leave the House via this baker
 - `seed` / `law` / `live` / `draft`
-
-Pontypool without `_reciprocity` stays in the pool.
 
 ## IDs
 

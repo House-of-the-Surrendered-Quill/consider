@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """Mint PUBLIC org-roam.db by baking from /srv/org.
 
-Does not copy House org into this directory.
-Does not read /srv/org/roam.db.
+House org stays the source. This directory is the send mill.
 
 Ingest: any /srv/org/**/*_reciprocity*.org
-Legacy: *.org already sitting in this directory (old send copies).
+Stage: copy those files here (basename) so GitHub Pages can see them.
+Legacy: other *.org already sitting in this directory.
 
-Emacs does not visit this tree. After mint, commit org-roam.db.
-ikoamu/publish-org-roam-ui consumes the db; GitHub Pages still cannot
-see /srv/org — House must mint. Pages only renders files that already
-live in this repo until a House runner exists.
+Does not read /srv/org/roam.db.
+Does not copy passports, the minute, or untagged Pontypool.
 """
 from __future__ import annotations
 
 import hashlib
 import re
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -58,12 +57,25 @@ def parse_org(path: Path) -> dict:
     }
 
 
+def stage_reciprocity() -> list[Path]:
+    staged: list[Path] = []
+    if not ORG_ROOT.is_dir():
+        return staged
+    for src in sorted(ORG_ROOT.rglob("*_reciprocity*.org")):
+        if not src.is_file():
+            continue
+        dest = ROOT / src.name
+        if dest.resolve() != src.resolve():
+            shutil.copy2(src, dest)
+            print(f"staged {src} -> {dest.name}")
+        staged.append(dest.resolve())
+    return staged
+
+
 def discover() -> list[Path]:
     found: dict[str, Path] = {}
-    if ORG_ROOT.is_dir():
-        for p in ORG_ROOT.rglob("*_reciprocity*.org"):
-            if p.is_file():
-                found[str(p.resolve())] = p.resolve()
+    for p in stage_reciprocity():
+        found[str(p)] = p
     for p in sorted(ROOT.glob("*.org")):
         found[str(p.resolve())] = p.resolve()
     return sorted(found.values(), key=lambda x: str(x))
